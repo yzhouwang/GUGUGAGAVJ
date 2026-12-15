@@ -1,3 +1,8 @@
+> **djay Pro OSC fork** · [Setup, local video library and build instructions](docs/djay-osc.md)
+>
+> Open **djay → Start Auto VJ** in this fork. In djay Pro enable OSC to `127.0.0.1:10000`.
+> The original release links and installer below install upstream GUGUGAGAVJ without this fork's changes.
+
 <div align="center">
   <img src="public/app-icon.png" width="96" height="96" alt="ググガガVJ / GUGUGAGAVJ" />
   <h1>ググガガVJ / GUGUGAGAVJ</h1>

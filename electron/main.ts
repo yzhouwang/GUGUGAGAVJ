@@ -2,6 +2,7 @@ import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, nativeTheme, powe
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { DjayReceiver } from './services/djayOsc';
 import { LocalMediaServer } from './services/mediaServer';
 import {
   resolveOnlineStream,
@@ -70,6 +71,7 @@ let outputPowerBlockerId: number | null = null;
 const captureWindows = new Map<string, BrowserWindow>();
 const captureInFlight = new Map<string, number>();
 const mediaServer = new LocalMediaServer();
+const djay = new DjayReceiver();
 
 const AUTH_PARTITION = 'persist:stream-auth';
 const LOGIN_USER_AGENT =
@@ -311,6 +313,8 @@ function createMainWindow(): void {
   });
 
   mainWindow.webContents.setBackgroundThrottling(false);
+  mainWindow.webContents.on('did-start-loading', () => djay.stop());
+  mainWindow.webContents.on('render-process-gone', () => djay.stop());
 
   if (VITE_DEV_SERVER_URL) {
     mainWindow.loadURL(VITE_DEV_SERVER_URL);
@@ -319,6 +323,7 @@ function createMainWindow(): void {
   }
 
   mainWindow.on('closed', () => {
+    djay.stop();
     mainWindow = null;
     if (outputWindow && !outputWindow.isDestroyed()) {
       outputWindow.close();
@@ -608,6 +613,12 @@ function registerIpcHandlers(): void {
     };
   });
 
+  ipcMain.handle('djay:listen', async (event, port: number | null) => {
+    if (event.sender !== mainWindow?.webContents) throw new Error('Main window only');
+    if (port === null) return djay.stop();
+    await djay.start(port, frame => mainWindow?.webContents.send('djay:frame', frame));
+  });
+
   ipcMain.handle('media:open-file-dialog', async () => {
     if (!mainWindow) return null;
     const result = await dialog.showOpenDialog(mainWindow, {
@@ -648,7 +659,8 @@ function registerIpcHandlers(): void {
     };
   });
 
-  ipcMain.handle('media:register-local', (_event, filePath: string) => {
+  ipcMain.handle('media:register-local', async (_event, filePath: string) => {
+    if (!(await fs.promises.stat(filePath)).isFile()) throw new Error('Missing media file');
     const registered = mediaServer.registerLocalFile(filePath);
     return {
       fileName: path.basename(filePath),
@@ -658,8 +670,8 @@ function registerIpcHandlers(): void {
     };
   });
 
-  ipcMain.handle('media:resolve-url', async (_event, url: string) => {
-    return resolveOnlineStream(url, mediaServer, cookieAuthConfig);
+  ipcMain.handle('media:resolve-url', async (_event, url: string, autoVj = false) => {
+    return resolveOnlineStream(url, mediaServer, cookieAuthConfig, autoVj);
   });
 
   ipcMain.handle('media:get-cookie-auth', () => getCookieAuthWithStatus());
@@ -1228,6 +1240,7 @@ app.whenReady().then(async () => {
 });
 
 app.on('before-quit', () => {
+  djay.stop();
   void proLinkService.disconnect();
   shazamWorkerClient.stop();
   mediaServer.stop();

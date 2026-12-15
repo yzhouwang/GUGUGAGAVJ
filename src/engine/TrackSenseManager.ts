@@ -66,7 +66,7 @@ export interface TrackSenseState {
   liveBpm: number;
   beatInMeasure: number;
   beatPulseSeq: number;
-  beatSource: 'prolink' | 'audio' | 'none';
+  beatSource: 'prolink' | 'djay' | 'audio' | 'none';
   prefs: TrackSensePreferences;
 }
 
@@ -703,6 +703,16 @@ class TrackSenseManager {
     // State event follows immediately; nextCue updates in handleProLinkState
   }
 
+  djayBeat(beat: number, bpm: number): void {
+    this.lastBeatPerfMs = performance.now();
+    this.lastBeatPeak = beat === 1 ? 1 : 0.76;
+    this.state = {
+      ...this.state, beatInMeasure: beat, liveBpm: bpm || this.state.liveBpm,
+      beatPulseSeq: this.state.beatPulseSeq + 1, beatSource: 'djay',
+    };
+    this.emit();
+  }
+
   private handleProLinkBeat(beat: ProLinkBeatEvent): void {
     const now = performance.now();
     this.lastBeatPerfMs = now;
@@ -1012,7 +1022,8 @@ class TrackSenseManager {
     }
 
     const prolinkBeatRecent = nowPerfMs - this.lastProLinkBeatPerfMs < 2500;
-    if (!prolinkBeatRecent) {
+    const djayRecent = this.state.beatSource === 'djay' && nowPerfMs - this.lastBeatPerfMs < 1500;
+    if (!prolinkBeatRecent && !djayRecent) {
       // Fallback: real-time Web Audio bass onset detection when Pro DJ Link is disconnected.
       // Require an established baseline (avgBassEnergy > 0.08) so starting a video never fires a false zoom spike!
       const bass = audioEngine.getMasterBassEnergy();

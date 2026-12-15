@@ -8,6 +8,9 @@
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "vite",
+    "test": "node --experimental-strip-types --test tests/djay.test.mjs",
+    "test:djay": "electron tests/djay-electron.cjs",
+    "pack:djay": "npm run build && electron-builder --mac dir --arm64 --publish never --config.appId=studio.gugugagavj.djay --config.productName=GUGUGAGAVJ-djay --config.extraMetadata.name=gugugagavj-djay",
     "build": "tsc && vite build",
     "build:electron": "tsc && vite build && electron-builder",
     "typecheck": "tsc --noEmit",

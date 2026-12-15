@@ -19,6 +19,7 @@ import {
   ScreenShare,
   ExternalLink,
 } from 'lucide-react';
+import { clocks } from '../../djay/clock';
 import { useVJStore } from '../../store/useVJStore';
 import { videoRegistry } from '../../engine/videoRegistry';
 import {
@@ -201,6 +202,16 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({
       video.load();
       attachmentRef.current = null;
       return;
+    }
+    if (deck.djay) {
+      resolveSeqRef.current++;
+      setIsResolving(false);
+      setLoadError(null);
+      setFailedUrl(null);
+      originalOnlineUrlRef.current = null;
+      recoveryAttemptRef.current = 0;
+      knownDurationRef.current = deck.duration;
+      if (stallTimerRef.current) window.clearTimeout(stallTimerRef.current);
     }
     attachmentRef.current = attachMediaSource(video, deck.sourceUrl, deck.isHls);
 
@@ -560,6 +571,7 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({
         }
       } else if (originalOnlineUrlRef.current && window.luminaAPI?.resolveStreamUrl) {
         const fresh = await window.luminaAPI.resolveStreamUrl(originalOnlineUrlRef.current);
+        if (useVJStore.getState().decks[deckId].sourceUrl !== deck.sourceUrl) return;
         seekOffsetRef.current = resumeAt;
         knownDurationRef.current = fresh.duration || knownDurationRef.current;
         const freshUrl =
@@ -935,6 +947,17 @@ export const DeckPanel: React.FC<DeckPanelProps> = ({
     }
   };
   scrubToTimeRef.current = scrubToTime;
+
+  useEffect(() => {
+    clocks.set(deckId, {
+      source: deck.sourceUrl,
+      time: () => seekOffsetRef.current + (videoRef.current?.currentTime || 0),
+      busy: () => isScrubbingRef.current || !!videoRef.current?.seeking ||
+        (pendingSeekRef.current && Date.now() < seekGraceUntilRef.current),
+      seek: seconds => scrubToTimeRef.current(seconds, true),
+    });
+    return () => { clocks.delete(deckId); };
+  }, [deckId, deck.sourceUrl]);
 
   // Bind relative MIDI jog-wheel scrubbing (e.g., Numark DJ2GO2 Touch CC 6)
   // Coalesce high-frequency platter ticks (~100Hz) so video seeking stays smooth & accurate

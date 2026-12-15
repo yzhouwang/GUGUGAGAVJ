@@ -78,6 +78,7 @@ export interface DeckState {
   accentColor: 'cyan' | 'magenta' | 'amber' | 'violet';
   sourceType: SourceType;
   sourceLabel: string;
+  djay?: boolean;
   sourceUrl: string;
   nowPlayingMeta: DeckNowPlayingMeta | null;
   isHls: boolean;

@@ -142,6 +142,9 @@ class VJAudioEngine {
     const mainSend = ctx.createGain();
     const cueSend = ctx.createGain();
 
+    // GainNodes start at unity. Never leak the first audio samples of muted clips.
+    mainSend.gain.value = 0;
+    cueSend.gain.value = 0;
     source.connect(eqLow);
     eqLow.connect(eqMid);
     eqMid.connect(eqHigh);
@@ -207,6 +210,13 @@ class VJAudioEngine {
     const mainTarget = deck.audio.muted || master.blackout ? 0 : xfadeWeight;
     const cueTarget = deck.audio.cueEnabled ? 1 : 0;
 
+    if (deck.djay && deck.audio.muted && !deck.audio.cueEnabled) {
+      for (const send of [strip.mainSend, strip.cueSend]) {
+        send.gain.cancelScheduledValues(now);
+        send.gain.setValueAtTime(0, now);
+      }
+      return;
+    }
     strip.mainSend.gain.setTargetAtTime(mainTarget, now, tc);
     strip.cueSend.gain.setTargetAtTime(cueTarget, now, tc);
   }

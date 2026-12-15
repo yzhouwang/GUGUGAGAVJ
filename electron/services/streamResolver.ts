@@ -252,7 +252,8 @@ async function tryFastBilibiliResolve(
 export async function resolveOnlineStream(
   rawUrl: string,
   mediaServer: LocalMediaServer,
-  cookieAuth?: CookieAuthConfig
+  cookieAuth?: CookieAuthConfig,
+  autoVj = false
 ): Promise<ResolvedStream> {
   const trimmed = rawUrl.trim();
   const provider = detectProvider(trimmed);
@@ -326,6 +327,8 @@ export async function resolveOnlineStream(
 
   args.push(trimmed);
 
+  // An automated lookup has alternate candidates waiting. Give the next one
+  // a chance promptly instead of spending two 25-second attempts on one URL.
   const runYtDlp = () =>
     new Promise<YtDlpJson>((resolve, reject) => {
       const proc = spawn(ytDlpBin, args, {
@@ -389,7 +392,8 @@ export async function resolveOnlineStream(
   let info: YtDlpJson;
   try {
     info = await runYtDlp();
-  } catch {
+  } catch (err) {
+    if (autoVj) throw err;
     await new Promise((r) => setTimeout(r, 400));
     info = await runYtDlp();
   }

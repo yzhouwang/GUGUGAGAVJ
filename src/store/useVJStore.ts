@@ -134,6 +134,7 @@ interface VJStore {
     sourceLabel: string,
     sourceUrl: string,
     options?: {
+      djay?: { playing: boolean; rate: number };
       isHls?: boolean;
       needsRemux?: boolean;
       duration?: number;
@@ -239,7 +240,14 @@ export const useVJStore = create<VJStore>((set) => ({
             needsRemux: options?.needsRemux ?? false,
             currentTime: 0,
             duration: options?.duration ?? 0,
-            isPlaying: sourceType !== 'empty',
+            isPlaying: options?.djay?.playing ?? sourceType !== 'empty',
+            djay: !!options?.djay,
+            ...(options?.djay && {
+              audio: { ...cur.audio, muted: true, cueEnabled: false },
+              playbackRate: options.djay.rate,
+              isLooping: true,
+              opacity: id === state.master.crossfaderLeft || id === state.master.crossfaderRight ? 1 : 0,
+            }),
           },
         },
       };
@@ -274,6 +282,7 @@ export const useVJStore = create<VJStore>((set) => ({
         [id]: {
           ...state.decks[id],
           sourceType: 'empty',
+          djay: false,
           sourceLabel: '',
           sourceUrl: '',
           nowPlayingMeta: null,

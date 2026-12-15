@@ -24,3 +24,8 @@ stream-auth.json
 *.log
 .DS_Store
 Thumbs.db
+
+# Optional local macOS packaging inputs
+bin/shazam_recognize
+build/icon.icns
+build/ffmpeg-mac-arm64/
