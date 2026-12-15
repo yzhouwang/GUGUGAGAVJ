@@ -327,8 +327,9 @@ export async function resolveOnlineStream(
 
   args.push(trimmed);
 
-  // An automated lookup has alternate candidates waiting. Give the next one
-  // a chance promptly instead of spending two 25-second attempts on one URL.
+  // On macOS, simultaneous standalone yt-dlp cold starts can exceed 25s.
+  // Auto VJ allows one longer attempt, then switches to a different candidate.
+  const timeoutMs = autoVj ? 45000 : 25000;
   const runYtDlp = () =>
     new Promise<YtDlpJson>((resolve, reject) => {
       const proc = spawn(ytDlpBin, args, {
@@ -350,9 +351,9 @@ export async function resolveOnlineStream(
         if (!settled) {
           settled = true;
           if (!proc.killed) proc.kill('SIGTERM');
-          reject(new Error('yt-dlp timed out while resolving stream URL (25s).'));
+          reject(new Error(`yt-dlp timed out while resolving stream URL (${timeoutMs / 1000}s).`));
         }
-      }, 25000);
+      }, timeoutMs);
 
       proc.stdout.on('data', (chunk: Buffer) => {
         stdout += chunk.toString('utf8');

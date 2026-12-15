@@ -98,6 +98,7 @@ async function test() {
   ipcMain.removeHandler('shazam:search-videos');
   ipcMain.handle('shazam:search-videos', async (_, title) => {
     searched.push(title);
+    if (title === 'Transient' && searched.filter(s => s === title).length === 1) return [];
     if (title === 'Delayed') await sleep(1600);
     return [ {score:9,url:'https://www.youtube.com/watch?v=' + title} ];
   });
@@ -118,6 +119,10 @@ async function test() {
   assert.equal(await js(includes('Matched Delayed')), false);
   assert.equal(searched.filter(s => s==='Current').length, 1);
   console.log('PASS delayed result discarded and searches deduplicated');
+  send(...track(2, 'Transient', 0, 1));
+  await until(includes('Fallback loop · test.webm'), 'temporary search failure uses a local clip');
+  await until(includes('Ready · Matched Transient'), 'bounded retry replaces fallback automatically', 12000);
+  assert.equal(searched.filter(s => s === 'Transient').length, 2);
   clearInterval(keepAlive);
   await until(includes('Signal lost'), 'sender timeout');
   send(msg(1,'playback/time',1));

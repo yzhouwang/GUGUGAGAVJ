@@ -21,8 +21,11 @@ interface Slot {
   revision: number;
   stage: 'idle' | 'pending' | 'loading' | 'ready' | 'fallback' | 'miss' | 'manual';
   source?: string;
+  initialSource?: string;
   choice?: VideoChoice;
   label?: string;
+  retried?: boolean;
+  retryAt?: number;
   lastSeek: number;
   started: number;
 }
@@ -126,6 +129,7 @@ async function load(id: DeckId, slot: Slot) {
   slot.stage = 'loading';
   publish();
   const before = useVJStore.getState().decks[id].sourceUrl;
+  slot.initialSource = before;
   const owned = () => {
     const deck = useVJStore.getState().decks[id];
     return deck.sourceUrl === (slot.source ?? before) && (!slot.source || deck.djay);
@@ -157,6 +161,7 @@ async function load(id: DeckId, slot: Slot) {
         if (!active(id, slot) || !owned()) break;
         if (!ready) continue;
         slot.stage = choice.fallback ? 'fallback' : 'ready';
+        if (choice.fallback && online && !slot.retried) slot.retryAt = performance.now() + 8000;
         sync(id, slot, performance.now());
         publish();
         return;
@@ -169,6 +174,7 @@ async function load(id: DeckId, slot: Slot) {
   }
   if (active(id, slot)) {
     slot.stage = owned() ? 'miss' : 'manual';
+    if (slot.stage === 'miss' && online && !slot.retried) slot.retryAt = performance.now() + 8000;
     publish();
   }
 }
@@ -185,6 +191,15 @@ function follow(now: number) {
       }
       slot = slots[id] = { ...idle(), key, revision: song.revision, started: now,
         stage: key ? 'pending' : 'idle' };
+    }
+    if (slot.retryAt && now >= slot.retryAt) {
+      // One bounded retry for a transient provider failure. Stop if the user
+      // manually replaced this deck while a fallback was playing.
+      slot.retryAt = undefined;
+      if ((slot.source ?? slot.initialSource) === useVJStore.getState().decks[id].sourceUrl) {
+        slot = slots[id] = { ...idle(), key, revision: song.revision, started: now,
+          stage: 'pending', retried: true };
+      }
     }
     // Wait for the separate title / artist / album messages before searching.
     if (slot.stage === 'pending' && now - slot.started >= 350) void load(id, slot);
